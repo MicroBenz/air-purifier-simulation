@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Air Purifier Placement Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { 
+            background-color: #0f172a; 
+            font-family: 'Inter', sans-serif; 
+            color: #f1f5f9; 
+            overflow-y: auto; 
+            min-height: 100vh;
+        }
+        canvas {
+            background-color: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            cursor: crosshair;
+            touch-action: none; 
+            width: 100%;
+            height: auto;
+        }
+        .ui-overlay {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        input[type="range"] {
+            accent-color: #3b82f6;
+        }
+        .swap-btn:active {
+            transform: rotate(180deg);
+        }
+        .filter-model-btn.active {
+            border-color: #3b82f6;
+            background-color: rgba(59, 130, 246, 0.15);
+            color: #60a5fa;
+        }
+        .filter-model-btn {
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-6xl mx-auto pb-20">
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+            <div>
+                <h1 class="text-2xl font-black text-white flex items-center gap-2">
+                    <span class="text-blue-500">Air Purifier</span> Simulator
+                </h1>
+                <p class="text-slate-400 text-xs">จำลองตำแหน่งการวางเครื่องกรองอากาศตามหลักอากาศพลศาสตร์</p>
+            </div>
+            
+            <div class="flex gap-3">
+                <button onclick="toggleModal(true)" class="bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-600/50 px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+                    เทคนิคการวางเครื่อง
+                </button>
+                <div class="ui-overlay px-4 py-2 rounded-xl flex items-center gap-4">
+                    <div class="text-center">
+                        <span class="block text-[9px] uppercase text-slate-500 tracking-tighter">ระดับฝุ่น</span>
+                        <span id="aqi-val" class="text-xl font-bold text-green-400">000</span>
+                    </div>
+                    <div class="w-[1px] h-8 bg-slate-700"></div>
+                    <div class="text-center">
+                        <span class="block text-[9px] uppercase text-slate-500 tracking-tighter">พื้นที่ห้อง</span>
+                        <span id="room-area" class="text-xl font-bold text-slate-300">24.5</span>
+                        <span class="text-[10px] text-slate-500 ml-1">ตร.ม.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Sidebar Controls -->
+            <div class="space-y-4">
+                <!-- Filter Model Selection (Simplified for General Use) -->
+                <div class="ui-overlay p-4 rounded-2xl">
+                    <h2 class="text-xs font-bold text-blue-400 uppercase tracking-widest">เลือกขนาดเครื่องฟอก</h2>
+                    <p class="text-slate-400 text-xs  mb-4">อ้างอิงจาก Xiaomi Air Purifier</p>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button onclick="selectFilterModel('compact')" id="model-compact" class="filter-model-btn flex flex-col items-start p-3 rounded-xl text-left transition">
+                            <span class="text-sm font-bold">รุ่นเล็ก (4 Compact)</span>
+                            <span class="text-[9px] opacity-60">CADR ~230 | เหมาะสำหรับห้อง < 25 ตร.ม.</span>
+                        </button>
+                        <button onclick="selectFilterModel('standard')" id="model-standard" class="filter-model-btn active flex flex-col items-start p-3 rounded-xl text-left transition">
+                            <span class="text-sm font-bold">รุ่นมาตรฐาน (4 Lite)</span>
+                            <span class="text-[9px] opacity-60">CADR ~360 | เหมาะสำหรับห้อง < 40 ตร.ม.</span>
+                        </button>
+                        <button onclick="selectFilterModel('pro')" id="model-pro" class="filter-model-btn flex flex-col items-start p-3 rounded-xl text-left transition">
+                            <span class="text-sm font-bold">รุ่นใหญ่ (4 Pro)</span>
+                            <span class="text-[9px] opacity-60">CADR ~500 | เหมาะสำหรับห้อง < 60 ตร.ม.</span>
+                        </button>
+                        <button onclick="selectFilterModel('elite')" id="model-elite" class="filter-model-btn flex flex-col items-start p-3 rounded-xl text-left transition">
+                            <span class="text-sm font-bold">รุ่นอุตสาหกรรม (Elite)</span>
+                            <span class="text-[9px] opacity-60">CADR ~600+ | เหมาะสำหรับห้องโถงกว้าง</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Room Settings -->
+                <div class="ui-overlay p-4 rounded-2xl">
+                    <h2 class="text-xs font-bold text-slate-400 mb-4 uppercase tracking-widest">ขนาดห้อง</h2>
+                    <div class="flex items-end gap-2 mb-4">
+                        <div class="flex-1">
+                            <label class="text-[10px] text-slate-500 block mb-1">กว้าง (ม.)</label>
+                            <input type="number" id="inputW" value="3.5" step="0.1" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500">
+                        </div>
+                        <button onclick="swapDimensions()" class="swap-btn p-2 bg-slate-700 hover:bg-slate-600 rounded">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"></path><path d="M20 7H4"></path><path d="m8 21-4-4 4-4"></path><path d="M4 17h16"></path></svg>
+                        </button>
+                        <div class="flex-1">
+                            <label class="text-[10px] text-slate-500 block mb-1">ยาว (ม.)</label>
+                            <input type="number" id="inputH" value="7.0" step="0.1" class="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                    <button onclick="applyRoomSize()" class="w-full py-2 bg-blue-600 hover:bg-blue-500 rounded text-xs font-bold transition">ปรับขนาดห้อง</button>
+                </div>
+
+                <!-- Environment Controls -->
+                <div class="ui-overlay p-4 rounded-2xl">
+                    <h2 class="text-xs font-bold text-slate-400 mb-4 uppercase tracking-widest">จำลองสถานการณ์</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-[10px] mb-1">
+                                <span>ความเร็วลมจากแอร์/พัดลม</span>
+                                <span id="speed-label">ปกติ</span>
+                            </div>
+                            <input type="range" id="simSpeed" min="0.01" max="0.2" step="0.01" value="0.01" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                        </div>
+                        <button id="add-pm" class="w-full py-3 bg-red-500 hover:bg-red-600 text-white text-xs font-black rounded-xl transition-transform active:scale-95 shadow-lg shadow-red-900/20">
+                            ปล่อยฝุ่น PM 2.5
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canvas Area -->
+            <div class="lg:col-span-3">
+                <canvas id="simCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal (Universal Placement Guide) -->
+    <div id="knowledgeModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm hidden">
+        <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl">
+            <div class="p-6 border-b border-slate-800 flex justify-between items-center bg-blue-600/10">
+                <h3 class="text-xl font-bold text-white flex items-center gap-2">คู่มือการวางเครื่องฟอกอากาศให้มีประสิทธิภาพสูงสุด</h3>
+                <button onclick="toggleModal(false)" class="text-slate-400 hover:text-white transition">ปิด</button>
+            </div>
+            <div class="p-8 space-y-6 max-h-[70vh] overflow-y-auto text-slate-300">
+
+                <!-- PM2.5 Info Box -->
+                <div class="bg-red-900/20 border border-red-700/40 rounded-xl p-4">
+                    <h4 class="text-red-400 font-bold text-sm mb-1 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                        PM2.5 คืออะไร? ทำไมต้องระวัง?
+                    </h4>
+                    <p class="text-xs leading-relaxed text-red-200/80">PM2.5 คืออนุภาคฝุ่นขนาดเล็กกว่า 2.5 ไมโครเมตร — เล็กกว่าเส้นผมมนุษย์ถึง <strong>25 เท่า</strong> ทำให้สามารถผ่านเข้าสู่ปอดลึกและกระแสเลือดได้โดยตรง ก่อให้เกิดโรคระบบทางเดินหายใจ หัวใจ และมะเร็งปอดในระยะยาว ค่าที่ปลอดภัยตามมาตรฐาน WHO คือ <strong>ไม่เกิน 15 µg/m³ (ค่าเฉลี่ย 24 ชม.)</strong></p>
+                </div>
+
+                <section>
+                    <h4 class="text-blue-400 font-bold mb-2 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                        1. วางในเส้นทางการไหลเวียนของอากาศ (Airflow Path)
+                    </h4>
+                    <p class="text-sm leading-relaxed mb-2">อากาศในห้องไม่ได้นิ่ง — มันไหลจากแอร์หรือพัดลมไปยังจุดต่างๆ อยู่ตลอดเวลา การวางเครื่องฟอกในเส้นทางที่อากาศไหลผ่าน (ไม่ใช่มุมอับ) จะทำให้เครื่องรับอากาศสกปรกเข้ากรองได้เร็วขึ้นหลายเท่า</p>
+                    <div class="bg-slate-800/60 rounded-lg p-3 text-xs space-y-1">
+                        <p class="text-green-400 font-semibold">✓ ตำแหน่งแนะนำ</p>
+                        <p>• วางระหว่างแอร์กับพื้นที่นั่ง/นอน เพื่อให้ลมแอร์พัดฝุ่นผ่านเครื่องฟอก</p>
+                        <p>• วางหน้าประตู/หน้าต่างที่เปิดบ่อย เพื่อดักฝุ่นจากภายนอกก่อนแพร่กระจาย</p>
+                        <p class="text-red-400 font-semibold mt-2">✗ ตำแหน่งที่ควรหลีกเลี่ยง</p>
+                        <p>• มุมห้องที่อากาศไม่ถ่ายเท (Dead Zone) — เครื่องจะทำงานหนักขึ้นแต่ได้ผลน้อย</p>
+                        <p>• ซอกเฟอร์นิเจอร์ที่บดบังช่องดูดอากาศ</p>
+                    </div>
+                </section>
+
+                <section>
+                    <h4 class="text-blue-400 font-bold mb-2 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg>
+                        2. รักษาระยะห่างจากผนังและสิ่งกีดขวาง
+                    </h4>
+                    <p class="text-sm leading-relaxed mb-2">เครื่องฟอกอากาศต้องการ "พื้นที่หายใจ" รอบตัวเพื่อดูดอากาศได้รอบทิศทาง การวางชิดผนังจะลดประสิทธิภาพการดูดอากาศลงอย่างมีนัยสำคัญ</p>
+                    <div class="bg-slate-800/60 rounded-lg p-3 text-xs space-y-1">
+                        <p>• <span class="text-yellow-400 font-bold">ระยะห่างขั้นต่ำ:</span> อย่างน้อย <strong>20–30 ซม.</strong> จากผนังทุกด้าน</p>
+                        <p>• <span class="text-yellow-400 font-bold">ระยะห่างอุดมคติ:</span> <strong>50 ซม. ขึ้นไป</strong> จะให้ประสิทธิภาพสูงสุด</p>
+                        <p>• หากเป็นรุ่นที่ปล่อยอากาศบริสุทธิ์ขึ้นด้านบน ให้เว้นพื้นที่ด้านบนอีกอย่างน้อย <strong>50 ซม.</strong> ด้วย</p>
+                    </div>
+                </section>
+
+                <section>
+                    <h4 class="text-blue-400 font-bold mb-2 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"></path><path d="M7 20v-5"></path><path d="M11 20v-8"></path><path d="M15 20v-11"></path><path d="M19 20v-14"></path></svg>
+                        3. คำนวณขนาดเครื่อง (CADR) ให้สัมพันธ์กับห้อง
+                    </h4>
+                    <p class="text-sm leading-relaxed mb-2">CADR (Clean Air Delivery Rate) คืออัตราการส่งอากาศสะอาดต่อชั่วโมง หน่วย m³/hr — ยิ่งสูงยิ่งฟอกได้เร็ว มาตรฐานสากลแนะนำให้อากาศในห้องหมุนเวียนผ่านเครื่องฟอกอย่างน้อย <strong>4–5 รอบต่อชั่วโมง (ACH)</strong></p>
+                    <div class="bg-blue-900/20 border border-blue-700/30 rounded-lg p-3 text-xs">
+                        <p class="text-blue-300 font-semibold mb-1">สูตรคำนวณ CADR ที่ต้องการ</p>
+                        <p class="font-mono text-yellow-300">CADR (m³/hr) = กว้าง × ยาว × สูง × ACH</p>
+                        <p class="mt-2 text-slate-400">ตัวอย่าง: ห้อง 4×5 ม. สูง 2.7 ม. → ต้องการ CADR อย่างน้อย <strong class="text-white">216 m³/hr</strong> (4 ACH)</p>
+                        <div class="mt-2 pt-2 border-t border-slate-700 space-y-0.5">
+                            <p class="text-slate-400">ACH แนะนำตามการใช้งาน:</p>
+                            <p>• <span class="text-green-400">2–3 ACH</span> — ห้องทั่วไป มีการระบายอากาศปกติ</p>
+                            <p>• <span class="text-yellow-400">4–5 ACH</span> — ห้องนอน หรือมีเด็ก/ผู้สูงอายุ</p>
+                            <p>• <span class="text-red-400">6+ ACH</span> — ฤดูฝุ่นหนัก หรือมีผู้ป่วยโรคทางเดินหายใจ</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section>
+                    <h4 class="text-blue-400 font-bold mb-2 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path></svg>
+                        4. วางใกล้แหล่งกำเนิด PM2.5
+                    </h4>
+                    <p class="text-sm leading-relaxed mb-2">การดักฝุ่นตั้งแต่ต้นทางมีประสิทธิภาพมากกว่าการฟอกหลังฝุ่นแพร่กระจายไปทั่วห้องแล้ว</p>
+                    <div class="bg-slate-800/60 rounded-lg p-3 text-xs space-y-1">
+                        <p class="text-orange-400 font-semibold">แหล่งกำเนิด PM2.5 ภายในห้อง</p>
+                        <p>• <strong>ประตู/หน้าต่าง</strong> — ฝุ่นจากนอกอาคาร โดยเฉพาะช่วงฤดูหมอกควัน</p>
+                        <p>• <strong>บริเวณทำอาหาร</strong> — ควันน้ำมันสร้าง PM2.5 ได้สูงมากในระยะสั้น</p>
+                        <p>• <strong>พื้นที่สูบบุหรี่</strong> — แหล่งกำเนิดที่เข้มข้นที่สุดในอาคาร</p>
+                        <p>• <strong>เครื่องพิมพ์/เครื่องถ่ายเอกสาร</strong> — ปล่อยอนุภาคขนาดเล็กในสำนักงาน</p>
+                        <p class="text-blue-300 font-semibold mt-2">เคล็ดลับสำหรับห้องนอน</p>
+                        <p>• วางในระดับ <strong>ศีรษะ–อก</strong> ขณะนอน เพื่อให้อากาศสะอาดไหลมาบริเวณทางเดินหายใจโดยตรง</p>
+                    </div>
+                </section>
+
+                <section>
+                    <h4 class="text-blue-400 font-bold mb-2 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"></path></svg>
+                        5. สิ่งที่ควรหลีกเลี่ยง
+                    </h4>
+                    <div class="bg-slate-800/60 rounded-lg p-3 text-xs space-y-1">
+                        <p>• <span class="text-red-400">แสงแดดตรง</span> — ทำให้แผ่นกรองเสื่อมสภาพเร็วและลดประสิทธิภาพ</p>
+                        <p>• <span class="text-red-400">พื้นที่ชื้น</span> — ความชื้นสูงทำให้แผ่น HEPA ดักจับฝุ่นได้น้อยลงและเป็นแหล่งเชื้อรา</p>
+                        <p>• <span class="text-red-400">วางบนพื้นในห้องมีพรม</span> — เครื่องจะดูดขนพรมมากกว่า PM2.5 ควรยกสูงอย่างน้อย 30 ซม.</p>
+                        <p>• <span class="text-red-400">ปิดเครื่องเมื่อออกจากห้อง</span> — PM2.5 สะสมได้แม้ไม่มีคน ควรเปิดทิ้งไว้ในโหมดอัตโนมัติ</p>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const aqiVal = document.getElementById('aqi-val');
+        const areaVal = document.getElementById('room-area');
+        const speedInput = document.getElementById('simSpeed');
+        const speedLabel = document.getElementById('speed-label');
+
+        let width, height;
+        let dust = [];
+        let flows = [];
+        let currentScale = 50; 
+        let roomW_m = 3.5;
+        let roomH_m = 7.0;
+        let roomW_px, roomH_px;
+
+        // General Model Configuration
+        const filterModels = {
+            compact: { size: 30, radius: 2.8, power: 1.0, color: '#60a5fa', label: 'Compact' },
+            standard: { size: 42, radius: 4.8, power: 1.8, color: '#3b82f6', label: 'Standard' },
+            pro: { size: 55, radius: 6.5, power: 2.8, color: '#2563eb', label: 'Pro' },
+            elite: { size: 68, radius: 8.5, power: 3.8, color: '#1d4ed8', label: 'Elite' }
+        };
+        let currentModel = 'standard';
+
+        const items = [
+            { id: 'ac', x: 0, y: 0, w: 90, h: 25, color: '#0ea5e9', label: 'เครื่องปรับอากาศ (AC)', type: 'source', rotatable: true },
+            { id: 'filter', x: 0, y: 0, w: 42, h: 42, color: '#3b82f6', label: 'เครื่องฟอกอากาศ', type: 'filter', rotatable: false },
+            { id: 'bed', x: 0, y: 0, w: 91, h: 99, color: '#f59e0b', label: 'เตียงนอน', type: 'obstacle', rotatable: true }
+        ];
+
+        let dragging = null;
+        let offset = { x: 0, y: 0 };
+
+        function init() {
+            width = canvas.parentElement.clientWidth;
+            height = 700;
+            canvas.width = width;
+            canvas.height = height;
+            applyRoomSize(true);
+            flows = Array.from({length: 120}, () => new Flow());
+            for(let i=0; i<200; i++) dust.push(new Dust());
+        }
+
+        function selectFilterModel(key) {
+            currentModel = key;
+            const config = filterModels[key];
+            const filterItem = items.find(i => i.id === 'filter');
+            filterItem.w = config.size;
+            filterItem.h = config.size;
+            filterItem.label = config.label;
+            filterItem.color = config.color;
+
+            document.querySelectorAll('.filter-model-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`model-${key}`).classList.add('active');
+        }
+
+        function toggleModal(show) {
+            document.getElementById('knowledgeModal').classList.toggle('hidden', !show);
+        }
+
+        function swapDimensions() {
+            const wInput = document.getElementById('inputW');
+            const hInput = document.getElementById('inputH');
+            const temp = wInput.value;
+            wInput.value = hInput.value;
+            hInput.value = temp;
+            applyRoomSize(false);
+        }
+
+        function applyRoomSize(isInitial = false) {
+            roomW_m = parseFloat(document.getElementById('inputW').value) || 3.5;
+            roomH_m = parseFloat(document.getElementById('inputH').value) || 7.0;
+            if (areaVal) areaVal.innerText = (roomW_m * roomH_m).toFixed(1);
+
+            const padding = 60;
+            currentScale = Math.min((width - padding) / roomW_m, (height - padding) / roomH_m, 60);
+            roomW_px = roomW_m * currentScale;
+            roomH_px = roomH_m * currentScale;
+
+            const rx = (width - roomW_px) / 2;
+            const ry = (height - roomH_px) / 2;
+            
+            if (isInitial) {
+                items[0].x = rx + (roomW_px / 2) - (items[0].w / 2); items[0].y = ry + 10;
+                items[1].x = rx + 20; items[1].y = ry + roomH_px - items[1].h - 20;
+                updateBed(182, 198); 
+                items[2].x = rx + (roomW_px / 2) - (items[2].w / 2); items[2].y = ry + (roomH_px * 0.35);
+            } else {
+                items.forEach(it => {
+                    it.x = Math.max(rx, Math.min(rx + roomW_px - it.w, it.x));
+                    it.y = Math.max(ry, Math.min(ry + roomH_px - it.h, it.y));
+                });
+            }
+        }
+
+        class Flow {
+            constructor() { this.reset(); }
+            reset() {
+                const rx = (width - roomW_px) / 2; const ry = (height - roomH_px) / 2;
+                this.x = rx + Math.random()*roomW_px; this.y = ry + Math.random()*roomH_px;
+                this.vx = 0; this.vy = 0; this.life = Math.random()*100;
+            }
+            update() {
+                const rx = (width - roomW_px) / 2; const ry = (height - roomH_px) / 2;
+                const ac = items[0]; const globalSpeed = parseFloat(speedInput.value);
+                const dxAc = this.x - (ac.x + ac.w/2); const dyAc = this.y - (ac.y + ac.h/2);
+                const dAc = Math.sqrt(dxAc*dxAc + dyAc*dyAc);
+                
+                if (dAc < (currentScale * 6)) {
+                    const f = (1 - dAc/(currentScale * 6)) * globalSpeed;
+                    if (ac.w > ac.h) { this.vy += f; this.vx += (dxAc/dAc) * 0.1; }
+                    else { this.vx += f * (dxAc > 0 ? 1 : -1); this.vy += (dyAc/dAc) * 0.1; }
+                }
+
+                const fil = items[1];
+                const config = filterModels[currentModel];
+                const dxF = (fil.x + fil.w/2) - this.x;
+                const dyF = (fil.y + fil.h/2) - this.y;
+                const dF = Math.sqrt(dxF*dxF + dyF*dyF);
+                const modelRadius = config.radius * currentScale;
+
+                if (dF < modelRadius) {
+                    const pull = (1 - dF/modelRadius) * (config.power * 0.5);
+                    this.vx += (dxF/dF) * pull;
+                    this.vy += (dyF/dF) * pull;
+                }
+
+                const bed = items[2];
+                if (this.x > bed.x && this.x < bed.x+bed.w && this.y > bed.y && this.y < bed.y+bed.h) { this.vx *= 0.5; this.vy *= 0.5; }
+
+                this.x += this.vx; this.y += this.vy;
+                this.vx *= 0.94; this.vy *= 0.94;
+                this.life -= 0.5;
+                if (this.x < rx || this.x > rx+roomW_px || this.y < ry || this.y > ry+roomH_px || this.life <= 0) this.reset();
+            }
+            draw() {
+                ctx.strokeStyle = `rgba(59, 130, 246, 0.1)`;
+                ctx.beginPath(); ctx.moveTo(this.x, this.y); ctx.lineTo(this.x - this.vx*4, this.y - this.vy*4); ctx.stroke();
+            }
+        }
+
+        class Dust {
+            constructor() {
+                const rx = (width-roomW_px)/2; const ry = (height-roomH_px)/2;
+                this.x = rx + Math.random()*roomW_px; this.y = ry + Math.random()*roomH_px;
+                this.vx = (Math.random()-0.5) * 0.02; this.vy = (Math.random()-0.5) * 0.02;
+            }
+            update() {
+                const f = items[1];
+                const config = filterModels[currentModel];
+                const dx = (f.x + f.w/2) - this.x; const dy = (f.y + f.h/2) - this.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                const modelRadius = config.radius * currentScale;
+
+                if (dist < modelRadius) {
+                    const pull = (1 - dist/modelRadius) * (config.power * 0.035);
+                    this.vx += (dx/dist) * pull;
+                    this.vy += (dy/dist) * pull;
+                }
+
+                this.x += this.vx; this.y += this.vy;
+                this.vx *= 0.98; this.vy *= 0.98;
+
+                const rx = (width-roomW_px)/2; const ry = (height-roomH_px)/2;
+                if (this.x < rx || this.x > rx+roomW_px) this.vx *= -1;
+                if (this.y < ry || this.y > ry+roomH_px) this.vy *= -1;
+
+                return dist < (f.w / 2); 
+            }
+            draw() {
+                ctx.fillStyle = '#f87171';
+                ctx.beginPath(); ctx.arc(this.x, this.y, 1.5, 0, 7); ctx.fill();
+            }
+        }
+
+        function updateBed(w, h) {
+            const s = currentScale/100;
+            const bed = items[2];
+            bed.w = w * s; bed.h = h * s;
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, width, height);
+            const rx = (width - roomW_px) / 2; const ry = (height - roomH_px) / 2;
+            
+            // Draw Room
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(rx, ry, roomW_px, roomH_px);
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.strokeRect(rx, ry, roomW_px, roomH_px);
+
+            // Draw Coverage Radius (Darker, more visible)
+            const f = items[1];
+            const config = filterModels[currentModel];
+            const gradient = ctx.createRadialGradient(f.x + f.w/2, f.y + f.h/2, 0, f.x + f.w/2, f.y + f.h/2, config.radius * currentScale);
+            gradient.addColorStop(0, 'rgba(59, 130, 246, 0.15)');
+            gradient.addColorStop(1, 'rgba(59, 130, 246, 0)');
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(f.x + f.w/2, f.y + f.h/2, config.radius * currentScale, 0, Math.PI*2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.4)'; // Increased opacity for the ring
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            flows.forEach(p => { p.update(); p.draw(); });
+            dust = dust.filter(d => !d.update());
+            dust.forEach(d => d.draw());
+
+            items.forEach(it => {
+                ctx.fillStyle = it.color;
+                if (it.id === 'filter') {
+                    ctx.shadowBlur = 15; ctx.shadowColor = it.color;
+                }
+                ctx.beginPath(); ctx.roundRect(it.x, it.y, it.w, it.h, 4); ctx.fill();
+                ctx.shadowBlur = 0;
+                
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.fillRect(it.x, it.y + it.h - 12, it.w, 12);
+
+                ctx.fillStyle = 'white'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText(it.label, it.x + it.w/2, it.y + it.h - 3);
+            });
+
+            if (aqiVal) {
+                const aqi = Math.min(999, Math.floor(dust.length / 1.2));
+                aqiVal.innerText = String(aqi).padStart(3, '0');
+                aqiVal.style.color = aqi < 50 ? '#4ade80' : aqi < 150 ? '#fbbf24' : '#f87171';
+            }
+            if (speedLabel) {
+                const speed = parseFloat(speedInput.value);
+                speedLabel.innerText = speed <= 0.03 ? 'เบา' : speed < 0.1 ? 'ปกติ' : 'แรงมาก';
+            }
+
+            requestAnimationFrame(render);
+        }
+
+        function getMouse(e) {
+            const rect = canvas.getBoundingClientRect();
+            const cx = e.touches ? e.touches[0].clientX : e.clientX;
+            const cy = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: cx - rect.left, y: cy - rect.top };
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            const m = getMouse(e);
+            items.forEach(it => {
+                if (m.x > it.x && m.x < it.x + it.w && m.y > it.y && m.y < it.y + it.h) {
+                    dragging = it; offset.x = m.x - it.x; offset.y = m.y - it.y;
+                }
+            });
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!dragging) return;
+            const m = getMouse(e);
+            const rx = (width - roomW_px) / 2; const ry = (height - roomH_px) / 2;
+            dragging.x = Math.max(rx, Math.min(rx + roomW_px - dragging.w, m.x - offset.x));
+            dragging.y = Math.max(ry, Math.min(ry + roomH_px - dragging.h, m.y - offset.y));
+        });
+
+        window.addEventListener('mouseup', () => { dragging = null; });
+        document.getElementById('add-pm').addEventListener('click', () => {
+            for(let i=0; i<150; i++) dust.push(new Dust());
+        });
+
+        window.onload = () => { init(); render(); };
+        window.onresize = () => { width = canvas.parentElement.clientWidth; canvas.width = width; applyRoomSize(false); };
+    </script>
+    <script type="module">
+      // Import the functions you need from the SDKs you need
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js";
+      import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-analytics.js";
+      // TODO: Add SDKs for Firebase products that you want to use
+      // https://firebase.google.com/docs/web/setup#available-libraries
+
+      // Your web app's Firebase configuration
+      // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+      const firebaseConfig = {
+        apiKey: "AIzaSyDhzf9yPTgfvEo2MyjLMg3c2xpL8I7ykOk",
+        authDomain: "air-purifier-simulation.firebaseapp.com",
+        projectId: "air-purifier-simulation",
+        storageBucket: "air-purifier-simulation.firebasestorage.app",
+        messagingSenderId: "637269280113",
+        appId: "1:637269280113:web:9207b4939baf7fadf122d0",
+        measurementId: "G-2QQFP83G3T"
+      };
+
+      // Initialize Firebase
+      const app = initializeApp(firebaseConfig);
+      const analytics = getAnalytics(app);
+    </script>
+</body>
+</html>
