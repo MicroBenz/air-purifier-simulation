@@ -3,14 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Air Purifier Placement Simulator</title>
+    <title>จำลองตำแหน่งวางเครื่องฟอกอากาศ PM2.5 | Air Purifier Placement Simulator</title>
+    <meta name="description" content="จำลองตำแหน่งการวางเครื่องกรองอากาศตามหลักอากาศพลศาสตร์ เลือกขนาดเครื่องฟอก Xiaomi ปรับขนาดห้อง และดูการแพร่กระจายของ PM2.5 แบบ real-time">
+    <link rel="canonical" href="https://air-purifier-simulation.web.app/">
+    <link rel="alternate" hreflang="th" href="https://air-purifier-simulation.web.app/">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://air-purifier-simulation.web.app/">
+    <meta property="og:title" content="จำลองตำแหน่งวางเครื่องฟอกอากาศ PM2.5">
+    <meta property="og:description" content="จำลองตำแหน่งการวางเครื่องกรองอากาศตามหลักอากาศพลศาสตร์ พร้อมคู่มือการวางเครื่องฟอกอากาศให้มีประสิทธิภาพสูงสุด">
+    <meta property="og:locale" content="th_TH">
+    <meta property="og:site_name" content="Air Purifier Placement Simulator">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="จำลองตำแหน่งวางเครื่องฟอกอากาศ PM2.5">
+    <meta name="twitter:description" content="จำลองตำแหน่งการวางเครื่องกรองอากาศตามหลักอากาศพลศาสตร์ พร้อมคู่มือการวางเครื่องฟอกอากาศ">
+    <link rel="preconnect" href="https://cdn.tailwindcss.com">
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body { 
-            background-color: #0f172a; 
-            font-family: 'Inter', sans-serif; 
-            color: #f1f5f9; 
-            overflow-y: auto; 
+        body {
+            background-color: #0f172a;
+            font-family: 'Inter', sans-serif;
+            color: #f1f5f9;
+            overflow-y: auto;
             min-height: 100vh;
         }
         canvas {
@@ -18,9 +32,10 @@
             border: 2px solid #334155;
             border-radius: 12px;
             cursor: default;
-            touch-action: none; 
+            touch-action: none;
             width: 100%;
             height: auto;
+            display: block;
         }
         .ui-overlay {
             background: rgba(15, 23, 42, 0.8);
@@ -41,47 +56,130 @@
         .filter-model-btn {
             border: 1px solid rgba(255,255,255,0.05);
         }
+        /* Mobile bottom drawer */
+        .sidebar-drawer {
+            transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+        @media (max-width: 1023px) {
+            .sidebar-drawer {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                z-index: 40;
+                max-height: 80vh;
+                overflow-y: auto;
+                border-radius: 20px 20px 0 0;
+                background: rgba(15, 23, 42, 0.98);
+                backdrop-filter: blur(20px);
+                -webkit-backdrop-filter: blur(20px);
+                padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
+                transform: translateY(100%);
+                border-top: 1px solid rgba(255,255,255,0.08);
+            }
+            .sidebar-drawer.open {
+                transform: translateY(0);
+                box-shadow: 0 -8px 48px rgba(0,0,0,0.6);
+            }
+            .drag-handle { display: block; }
+        }
+        @media (min-width: 1024px) {
+            .mobile-fab { display: none !important; }
+            .mobile-backdrop { display: none !important; }
+            .drag-handle { display: none; }
+        }
+        .drag-handle {
+            display: none;
+            width: 44px;
+            height: 4px;
+            background: rgba(255,255,255,0.18);
+            border-radius: 2px;
+            margin: 12px auto 14px;
+            cursor: grab;
+            flex-shrink: 0;
+        }
     </style>
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Air Purifier Placement Simulator",
+        "alternateName": "จำลองตำแหน่งวางเครื่องฟอกอากาศ PM2.5",
+        "description": "จำลองตำแหน่งการวางเครื่องกรองอากาศตามหลักอากาศพลศาสตร์ เลือกขนาดเครื่องฟอก ปรับขนาดห้อง และดูการแพร่กระจายของ PM2.5 แบบ real-time",
+        "applicationCategory": "UtilityApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "th",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "THB" },
+        "author": { "@type": "Person", "name": "MicroBenz", "url": "https://github.com/MicroBenz" },
+        "url": "https://air-purifier-simulation.web.app/"
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": "ควรวางเครื่องฟอกอากาศไว้ที่ไหนในห้อง?",
+                "acceptedAnswer": { "@type": "Answer", "text": "ควรวางในเส้นทางการไหลเวียนของอากาศ ระหว่างแอร์กับพื้นที่นั่งหรือนอน หรือหน้าประตู/หน้าต่างที่เปิดบ่อย รักษาระยะห่างจากผนังอย่างน้อย 20–30 ซม. และหลีกเลี่ยงมุมห้องที่อากาศไม่ถ่ายเท" }
+            },
+            {
+                "@type": "Question",
+                "name": "CADR คืออะไร และควรเลือกขนาดเท่าไร?",
+                "acceptedAnswer": { "@type": "Answer", "text": "CADR (Clean Air Delivery Rate) คืออัตราการส่งอากาศสะอาดต่อชั่วโมง หน่วย m³/hr สูตรคำนวณ: CADR = กว้าง × ยาว × สูง × ACH แนะนำ 4–5 ACH สำหรับห้องนอน ตัวอย่าง: ห้อง 4×5 ม. สูง 2.7 ม. ต้องการ CADR อย่างน้อย 216 m³/hr" }
+            },
+            {
+                "@type": "Question",
+                "name": "PM2.5 คืออะไร และอันตรายเพียงใด?",
+                "acceptedAnswer": { "@type": "Answer", "text": "PM2.5 คืออนุภาคฝุ่นขนาดเล็กกว่า 2.5 ไมโครเมตร เล็กกว่าเส้นผมมนุษย์ถึง 25 เท่า สามารถผ่านเข้าสู่ปอดลึกและกระแสเลือดได้โดยตรง ก่อให้เกิดโรคระบบทางเดินหายใจและมะเร็งปอด ค่าที่ปลอดภัยตาม WHO คือไม่เกิน 15 µg/m³ (ค่าเฉลี่ย 24 ชม.)" }
+            }
+        ]
+    }
+    </script>
 </head>
 <body class="p-4 md:p-8">
-    <div class="max-w-6xl mx-auto pb-20">
+    <div class="max-w-6xl mx-auto pb-28 lg:pb-20">
         <!-- Header -->
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-3">
             <div>
-                <h1 class="text-3xl font-black text-white gap-2">
+                <h1 class="text-2xl sm:text-3xl font-black text-white gap-2">
                     <span class="text-blue-500">Air Purifier</span> Placement Simulator
                 </h1>
                 <p class="text-slate-400 text-sm">จำลองตำแหน่งการวางเครื่องกรองอากาศตามหลักอากาศพลศาสตร์</p>
                 <p class="text-slate-400 text-sm">Made by Gemini & Claude & <a class="text-orange-400" href="https://github.com/MicroBenz" target="_blank" rel="noopener noreferer">MicroBenz</a></p>
             </div>
-            
-            <div class="flex gap-3">
-                <button onclick="toggleHowToModal(true)" class="bg-slate-700/50 hover:bg-slate-700 text-slate-300 border border-slate-600/50 px-4 py-2 rounded-xl text-base font-bold transition flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
-                    วิธีใช้งาน
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="toggleHowToModal(true)" class="bg-slate-700/50 hover:bg-slate-700 text-slate-300 border border-slate-600/50 px-3 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 min-h-[40px]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+                    <span class="hidden sm:inline">วิธีใช้งาน</span>
                 </button>
-                <button onclick="toggleModal(true)" class="bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-600/50 px-4 py-2 rounded-xl text-base font-bold transition flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
-                    เทคนิคการวางเครื่อง
+                <button onclick="toggleModal(true)" class="bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-600/50 px-3 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 min-h-[40px]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+                    <span class="hidden sm:inline">เทคนิคการวางเครื่อง</span>
                 </button>
-                <div class="ui-overlay px-4 py-2 rounded-xl flex items-center gap-4">
+                <div class="ui-overlay px-3 py-2 rounded-xl flex items-center gap-3">
                     <div class="text-center">
                         <span class="block text-xs uppercase text-slate-500 tracking-tighter">ระดับฝุ่น</span>
-                        <span id="aqi-val" class="text-2xl font-bold text-green-400">000</span>
+                        <span id="aqi-val" class="text-xl font-bold text-green-400">000</span>
                     </div>
-                    <div class="w-[1px] h-8 bg-slate-700"></div>
+                    <div class="w-[1px] h-7 bg-slate-700"></div>
                     <div class="text-center">
                         <span class="block text-xs uppercase text-slate-500 tracking-tighter">พื้นที่ห้อง</span>
-                        <span id="room-area" class="text-2xl font-bold text-slate-300">24.5</span>
-                        <span class="text-xs text-slate-500 ml-1">ตร.ม.</span>
+                        <span id="room-area" class="text-xl font-bold text-slate-300">24.5</span>
+                        <span class="text-xs text-slate-500 ml-0.5">ตร.ม.</span>
                     </div>
                 </div>
             </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
-            <!-- Sidebar Controls -->
-            <div class="space-y-4 h-[700px] overflow-y-auto pr-1" style="scrollbar-width: thin; scrollbar-color: #334155 transparent;">
+            <!-- Sidebar Controls (bottom drawer on mobile, side panel on desktop) -->
+            <div id="controls-sidebar" class="sidebar-drawer lg:static lg:transform-none space-y-4 lg:h-[700px] lg:overflow-y-auto lg:pr-1" style="scrollbar-width: thin; scrollbar-color: #334155 transparent;">
+                <!-- Drag handle (mobile only) -->
+                <div class="drag-handle"></div>
+
                 <!-- Filter Model Selection (Simplified for General Use) -->
                 <div class="ui-overlay p-4 rounded-2xl">
                     <h2 class="text-sm font-bold text-blue-400 uppercase tracking-widest">เลือกขนาดเครื่องฟอก</h2>
@@ -148,13 +246,48 @@
                 <canvas id="simCanvas"></canvas>
             </div>
         </div>
+
+        <!-- Crawlable content for search engines -->
+        <div class="mt-12 pt-8 border-t border-slate-800">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                <div>
+                    <h2 class="text-lg font-bold text-white mb-3">เกี่ยวกับโปรแกรม</h2>
+                    <p class="text-slate-400 text-sm leading-relaxed">โปรแกรมจำลองการวางเครื่องฟอกอากาศช่วยให้คุณวิเคราะห์ตำแหน่งที่เหมาะสมของเครื่องกรองอากาศในห้องโดยอ้างอิงหลักการอากาศพลศาสตร์ สามารถปรับขนาดห้อง เลือกรุ่นเครื่องฟอก Xiaomi และจำลองการแพร่กระจายของฝุ่น PM2.5 แบบ real-time</p>
+                </div>
+                <div>
+                    <h2 class="text-lg font-bold text-white mb-3">หลักการวางเครื่องฟอกอากาศ</h2>
+                    <ul class="text-slate-400 text-sm leading-relaxed space-y-1 list-disc list-inside">
+                        <li>วางในเส้นทางการไหลเวียนของอากาศ ไม่ใช่มุมอับ</li>
+                        <li>รักษาระยะห่างจากผนังอย่างน้อย 20–30 ซม.</li>
+                        <li>เลือก CADR ให้เหมาะสมกับขนาดห้อง (4–5 ACH สำหรับห้องนอน)</li>
+                        <li>วางใกล้แหล่งกำเนิด PM2.5 เพื่อดักฝุ่นตั้งแต่ต้นทาง</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="bg-slate-800/40 rounded-xl p-4 mb-8">
+                <h2 class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-2">PM2.5 คืออะไร?</h2>
+                <p class="text-slate-400 text-sm leading-relaxed">PM2.5 คืออนุภาคฝุ่นขนาดเล็กกว่า 2.5 ไมโครเมตร (เล็กกว่าเส้นผมมนุษย์ 25 เท่า) สามารถผ่านเข้าสู่ปอดลึกและกระแสเลือดได้โดยตรง ก่อให้เกิดโรคระบบทางเดินหายใจ หัวใจ และมะเร็งปอดในระยะยาว ค่าที่ปลอดภัยตาม WHO คือไม่เกิน <strong class="text-white">15 µg/m³</strong> (ค่าเฉลี่ย 24 ชม.)</p>
+            </div>
+            <footer class="text-center text-xs text-slate-600 pb-2">
+                <p>สร้างโดย <a href="https://github.com/MicroBenz" class="text-orange-400 hover:text-orange-300 transition" target="_blank" rel="noopener noreferrer">MicroBenz</a> · ร่วมพัฒนาโดย Gemini &amp; Claude · เว็บไซต์นี้ใช้ Firebase Analytics (<a href="https://policies.google.com/privacy" class="hover:text-slate-400 transition" target="_blank" rel="noopener noreferrer">นโยบายความเป็นส่วนตัวของ Google</a>)</p>
+            </footer>
+        </div>
     </div>
+
+    <!-- Mobile FAB to open controls drawer -->
+    <button id="mobile-fab" class="mobile-fab lg:hidden fixed bottom-6 right-5 z-50 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white rounded-2xl px-5 py-3 font-bold shadow-2xl shadow-blue-900/50 flex items-center gap-2 transition">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        ตั้งค่า
+    </button>
+
+    <!-- Mobile backdrop -->
+    <div id="mobile-backdrop" class="mobile-backdrop fixed inset-0 bg-black/60 z-30 hidden" style="backdrop-filter: blur(2px);"></div>
 
     <!-- Modal (How to Use) -->
     <div id="howToModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm hidden">
         <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl">
             <div class="p-6 border-b border-slate-800 flex justify-between items-center bg-slate-700/20">
-                <h3 class="text-2xl font-bold text-white">วิธีใช้งาน Simulator</h3>
+                <h3 class="text-xl sm:text-2xl font-bold text-white">วิธีใช้งาน Simulator</h3>
                 <button onclick="toggleHowToModal(false)" class="text-slate-400 hover:text-white transition text-base font-semibold">ปิด</button>
             </div>
             <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto text-slate-300">
@@ -165,7 +298,7 @@
                         </span>
                         <div>
                             <p class="text-white font-semibold mb-0.5">ลากวางวัตถุ</p>
-                            <p class="text-slate-400 text-xs">คลิกค้างแล้วลากเครื่องปรับอากาศ เครื่องฟอก และเตียง เพื่อจัดตำแหน่งในห้อง</p>
+                            <p class="text-slate-400 text-xs">คลิกค้างแล้วลากเครื่องปรับอากาศ เครื่องฟอก และเตียง เพื่อจัดตำแหน่งในห้อง (บนมือถือ: แตะค้างแล้วลาก)</p>
                         </div>
                     </div>
                     <div class="flex items-start gap-3 p-3 bg-slate-800/60 rounded-xl">
@@ -181,7 +314,7 @@
                         </span>
                         <div>
                             <p class="text-white font-semibold mb-0.5">ซูมและเลื่อนมุมมอง</p>
-                            <p class="text-slate-400 text-xs">เลื่อน Scroll wheel เพื่อซูมเข้า/ออก · คลิกขวาค้างเพื่อเลื่อนมุมมอง · ดับเบิ้ลคลิกพื้นที่ว่างเพื่อรีเซ็ต</p>
+                            <p class="text-slate-400 text-xs">Scroll wheel เพื่อซูม · คลิกขวาค้างเพื่อเลื่อนมุมมอง · ดับเบิ้ลคลิกพื้นที่ว่างเพื่อรีเซ็ต (มือถือ: Pinch เพื่อซูม)</p>
                         </div>
                     </div>
                     <div class="flex items-start gap-3 p-3 bg-slate-800/60 rounded-xl">
@@ -190,7 +323,7 @@
                         </span>
                         <div>
                             <p class="text-white font-semibold mb-0.5">ปล่อยฝุ่น PM2.5</p>
-                            <p class="text-slate-400 text-xs">กดปุ่ม "ปล่อยฝุ่น PM 2.5" เพื่อจำลองการแพร่กระจายของฝุ่น สังเกตว่าตำแหน่งเครื่องฟอกส่งผลต่อการดักจับอย่างไร</p>
+                            <p class="text-slate-400 text-xs">กดปุ่ม "ปล่อยฝุ่น PM 2.5" (ในเมนูตั้งค่า บนมือถือ) เพื่อจำลองการแพร่กระจายของฝุ่น</p>
                         </div>
                     </div>
                 </div>
@@ -219,10 +352,10 @@
     <div id="knowledgeModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm hidden">
         <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl">
             <div class="p-6 border-b border-slate-800 flex justify-between items-center bg-blue-600/10">
-                <h3 class="text-2xl font-bold text-white flex items-center gap-2">คู่มือการวางเครื่องฟอกอากาศให้มีประสิทธิภาพสูงสุด</h3>
-                <button onclick="toggleModal(false)" class="text-slate-400 hover:text-white transition">ปิด</button>
+                <h3 class="text-lg sm:text-2xl font-bold text-white flex items-center gap-2">คู่มือการวางเครื่องฟอกอากาศให้มีประสิทธิภาพสูงสุด</h3>
+                <button onclick="toggleModal(false)" class="text-slate-400 hover:text-white transition shrink-0 ml-4">ปิด</button>
             </div>
-            <div class="p-8 space-y-6 max-h-[70vh] overflow-y-auto text-slate-300">
+            <div class="p-6 sm:p-8 space-y-6 max-h-[70vh] overflow-y-auto text-slate-300">
 
                 <!-- PM2.5 Info Box -->
                 <div class="bg-red-900/20 border border-red-700/40 rounded-xl p-4">
@@ -326,7 +459,7 @@
         let width, height;
         let dust = [];
         let flows = [];
-        let currentScale = 50; 
+        let currentScale = 50;
         let roomW_m = 3.5;
         let roomH_m = 7.0;
         let roomW_px, roomH_px;
@@ -358,9 +491,20 @@
         let lastTouchDist = null;
         let lastTouchMid = { x: 0, y: 0 };
 
+        function isMobile() {
+            return window.innerWidth < 1024;
+        }
+
+        function getCanvasHeight() {
+            if (isMobile()) {
+                return Math.min(Math.round(window.innerHeight * 0.6), 520);
+            }
+            return 700;
+        }
+
         function init() {
             width = canvas.parentElement.clientWidth;
-            height = 700;
+            height = getCanvasHeight();
             canvas.width = width;
             canvas.height = height;
             applyRoomSize(true);
@@ -421,11 +565,11 @@
 
             const rx = (width - roomW_px) / 2;
             const ry = (height - roomH_px) / 2;
-            
+
             if (isInitial) {
                 items[0].x = rx + (roomW_px / 2) - (items[0].w / 2); items[0].y = ry + 10;
                 items[1].x = rx + 20; items[1].y = ry + roomH_px - items[1].h - 20;
-                updateBed(182, 198); 
+                updateBed(182, 198);
                 items[2].x = rx + (roomW_px / 2) - (items[2].w / 2); items[2].y = ry + (roomH_px * 0.35);
             } else {
                 items.forEach(it => {
@@ -447,7 +591,7 @@
                 const ac = items[0]; const globalSpeed = parseFloat(speedInput.value);
                 const dxAc = this.x - (ac.x + ac.w/2); const dyAc = this.y - (ac.y + ac.h/2);
                 const dAc = Math.sqrt(dxAc*dxAc + dyAc*dyAc);
-                
+
                 if (dAc < (currentScale * 6)) {
                     const f = (1 - dAc/(currentScale * 6)) * globalSpeed;
                     if (ac.w > ac.h) { this.vy += f; this.vx += (dxAc/dAc) * 0.1; }
@@ -507,7 +651,7 @@
                 if (this.x < rx || this.x > rx+roomW_px) this.vx *= -1;
                 if (this.y < ry || this.y > ry+roomH_px) this.vy *= -1;
 
-                return dist < (f.w / 2); 
+                return dist < (f.w / 2);
             }
             draw() {
                 ctx.fillStyle = '#f87171';
@@ -541,19 +685,19 @@
             ctx.fillStyle = '#1e293b'; ctx.fillRect(rx, ry, roomW_px, roomH_px);
             ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.strokeRect(rx, ry, roomW_px, roomH_px);
 
-            // Draw Coverage Radius (Darker, more visible)
+            // Draw Coverage Radius
             const f = items[1];
             const config = filterModels[currentModel];
             const gradient = ctx.createRadialGradient(f.x + f.w/2, f.y + f.h/2, 0, f.x + f.w/2, f.y + f.h/2, config.radius * currentScale);
             gradient.addColorStop(0, 'rgba(59, 130, 246, 0.15)');
             gradient.addColorStop(1, 'rgba(59, 130, 246, 0)');
-            
+
             ctx.fillStyle = gradient;
             ctx.beginPath();
             ctx.arc(f.x + f.w/2, f.y + f.h/2, config.radius * currentScale, 0, Math.PI*2);
             ctx.fill();
 
-            ctx.strokeStyle = 'rgba(59, 130, 246, 0.4)'; // Increased opacity for the ring
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.4)';
             ctx.lineWidth = 1.5;
             ctx.setLineDash([5, 5]);
             ctx.stroke();
@@ -570,7 +714,7 @@
                 }
                 ctx.beginPath(); ctx.roundRect(it.x, it.y, it.w, it.h, 4); ctx.fill();
                 ctx.shadowBlur = 0;
-                
+
                 ctx.fillStyle = 'rgba(0,0,0,0.4)';
                 ctx.fillRect(it.x, it.y + it.h - 12, it.w, 12);
 
@@ -695,8 +839,28 @@
             if (!hit) { zoom = 1; panX = 0; panY = 0; }
         });
 
+        // Touch: single-finger drag items or pan, two-finger pinch to zoom
         canvas.addEventListener('touchstart', (e) => {
-            if (e.touches.length === 2) {
+            if (e.touches.length === 1) {
+                const m = getMouse(e);
+                let hitItem = false;
+                items.forEach(it => {
+                    if (m.x > it.x && m.x < it.x + it.w && m.y > it.y && m.y < it.y + it.h) {
+                        dragging = it;
+                        offset.x = m.x - it.x;
+                        offset.y = m.y - it.y;
+                        hitItem = true;
+                    }
+                });
+                if (!hitItem) {
+                    isPanning = true;
+                    const s = getScreenPos(e);
+                    panStart = { x: s.x, y: s.y };
+                    panStartOffset = { x: panX, y: panY };
+                }
+            } else if (e.touches.length === 2) {
+                dragging = null;
+                isPanning = false;
                 lastTouchDist = Math.hypot(
                     e.touches[0].clientX - e.touches[1].clientX,
                     e.touches[0].clientY - e.touches[1].clientY
@@ -709,6 +873,21 @@
         }, { passive: true });
 
         canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 1) {
+                e.preventDefault();
+                if (dragging) {
+                    const m = getMouse(e);
+                    const rx = (width - roomW_px) / 2;
+                    const ry = (height - roomH_px) / 2;
+                    dragging.x = Math.max(rx, Math.min(rx + roomW_px - dragging.w, m.x - offset.x));
+                    dragging.y = Math.max(ry, Math.min(ry + roomH_px - dragging.h, m.y - offset.y));
+                } else if (isPanning) {
+                    const s = getScreenPos(e);
+                    panX = panStartOffset.x + (s.x - panStart.x);
+                    panY = panStartOffset.y + (s.y - panStart.y);
+                }
+                return;
+            }
             if (e.touches.length !== 2 || !lastTouchDist) return;
             e.preventDefault();
             const rect = canvas.getBoundingClientRect();
@@ -736,8 +915,12 @@
         let lastTapPos = { x: 0, y: 0 };
 
         canvas.addEventListener('touchend', (e) => {
+            const wasDragging = dragging !== null;
+            dragging = null;
+            isPanning = false;
             lastTouchDist = null;
-            if (e.changedTouches.length === 1) {
+
+            if (e.changedTouches.length === 1 && !wasDragging) {
                 const now = Date.now();
                 const rect = canvas.getBoundingClientRect();
                 const sx = canvas.width / rect.width;
@@ -765,18 +948,45 @@
             for(let i=0; i<150; i++) dust.push(new Dust());
         });
 
+        // Mobile sidebar drawer controls
+        const mobileFab = document.getElementById('mobile-fab');
+        const mobileBackdrop = document.getElementById('mobile-backdrop');
+        const controlsSidebar = document.getElementById('controls-sidebar');
+
+        function openMobileSidebar() {
+            controlsSidebar.classList.add('open');
+            mobileBackdrop.classList.remove('hidden');
+            mobileFab.classList.add('hidden');
+        }
+
+        function closeMobileSidebar() {
+            controlsSidebar.classList.remove('open');
+            mobileBackdrop.classList.add('hidden');
+            mobileFab.classList.remove('hidden');
+        }
+
+        mobileFab.addEventListener('click', openMobileSidebar);
+        mobileBackdrop.addEventListener('click', closeMobileSidebar);
+
+        // Close drawer when applying room size on mobile
+        const origApply = window.applyRoomSize;
+        document.querySelector('button[onclick="applyRoomSize()"]').addEventListener('click', () => {
+            if (isMobile()) closeMobileSidebar();
+        });
+
         window.onload = () => { init(); render(); };
-        window.onresize = () => { width = canvas.parentElement.clientWidth; canvas.width = width; applyRoomSize(false); };
+        window.onresize = () => {
+            width = canvas.parentElement.clientWidth;
+            height = getCanvasHeight();
+            canvas.width = width;
+            canvas.height = height;
+            applyRoomSize(false);
+        };
     </script>
     <script type="module">
-      // Import the functions you need from the SDKs you need
       import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js";
       import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-analytics.js";
-      // TODO: Add SDKs for Firebase products that you want to use
-      // https://firebase.google.com/docs/web/setup#available-libraries
 
-      // Your web app's Firebase configuration
-      // For Firebase JS SDK v7.20.0 and later, measurementId is optional
       const firebaseConfig = {
         apiKey: "AIzaSyDhzf9yPTgfvEo2MyjLMg3c2xpL8I7ykOk",
         authDomain: "air-purifier-simulation.firebaseapp.com",
@@ -787,7 +997,6 @@
         measurementId: "G-2QQFP83G3T"
       };
 
-      // Initialize Firebase
       const app = initializeApp(firebaseConfig);
       const analytics = getAnalytics(app);
     </script>
